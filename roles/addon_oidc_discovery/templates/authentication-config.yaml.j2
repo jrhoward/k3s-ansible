@@ -1,0 +1,9 @@
+---
+apiVersion: apiserver.config.k8s.io/v1
+kind: AuthenticationConfiguration
+anonymous:
+  enabled: true
+  conditions:
+{% for path in addon_oidc_discovery_paths %}
+    - path: {{ path }}
+{% endfor %}

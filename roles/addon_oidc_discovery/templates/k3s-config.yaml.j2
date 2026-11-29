@@ -1,0 +1,4 @@
+---
+# With this file set, K3s stops passing --anonymous-auth=false.
+kube-apiserver-arg+:
+  - authentication-config={{ addon_oidc_discovery_authn_file }}

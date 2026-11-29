@@ -1,0 +1,8 @@
+---
+addon_oidc_discovery_enabled: false
+# The only paths an anonymous client may request. Everything else stays authenticated.
+addon_oidc_discovery_paths:
+  - /.well-known/openid-configuration
+  - /openid/v1/jwks
+# Upstream defaults aren't visible outside their own roles, so this mirrors them.
+server_group: server  # noqa var-naming[no-role-prefix]
