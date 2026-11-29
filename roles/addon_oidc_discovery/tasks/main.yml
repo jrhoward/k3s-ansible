@@ -1,0 +1,40 @@
+---
+# Readable by everyone, like upstream's config.yaml: every k3s and kubectl
+# command reads config.yaml.d, including the completion in ~/.bashrc, and exits
+# when it can't. The drop-in holds only a path. The config it names stays 0600.
+- name: Create K3s's config drop-in directory
+  ansible.builtin.file:
+    path: "{{ addon_oidc_discovery_config_dir }}/config.yaml.d"
+    state: directory
+    mode: "0755"
+
+- name: Configure anonymous access to the discovery paths
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: authentication-config.yaml.j2, dest: "{{ addon_oidc_discovery_authn_file }}", mode: "0600" }
+    - { src: k3s-config.yaml.j2, dest: "{{ addon_oidc_discovery_config_dir }}/config.yaml.d/addon-oidc-discovery.yaml", mode: "0644" }
+  notify: Restart K3s
+
+- name: Restart K3s now, before waiting for it
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for the API server to be ready
+  when: not ansible_check_mode
+  ansible.builtin.command:
+    cmd: k3s kubectl get --raw /readyz
+  register: addon_oidc_discovery_ready
+  until: addon_oidc_discovery_ready.rc == 0
+  retries: 30
+  delay: 5
+  changed_when: false
+
+- name: Let anonymous clients read the discovery documents
+  run_once: true
+  delegate_to: "{{ groups[server_group][0] }}"
+  ansible.builtin.template:
+    src: addon-oidc-discovery.yaml.j2
+    dest: "{{ addon_oidc_discovery_manifests_dir }}/addon-oidc-discovery.yaml"
+    mode: "0600"

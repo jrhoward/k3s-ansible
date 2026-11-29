@@ -1,0 +1,4 @@
+---
+addon_oidc_discovery_config_dir: /etc/rancher/k3s
+addon_oidc_discovery_authn_file: "{{ addon_oidc_discovery_config_dir }}/addon-oidc-discovery-authn.yaml"
+addon_oidc_discovery_manifests_dir: /var/lib/rancher/k3s/server/manifests
