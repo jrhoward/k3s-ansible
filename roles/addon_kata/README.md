@@ -43,6 +43,22 @@ It uses the release's default configuration (`/opt/kata/share/defaults/kata-cont
 | `addon_kata_version` | `4.3.1` | Kata release tag. |
 | `addon_kata_sha256` | 4.3.1's digest | SHA-256 of the amd64 `kata-static` tarball. The release publishes no checksum file, so take it from GitHub's asset digest. Change it with the version. |
 
+## Isolation
+
+Each pod runs in its own QEMU/KVM VM. The CPU's virtualization extensions (VT-x or AMD-V) separate it from the host, and it has its own guest kernel. The role fails without `/dev/kvm`, so there's no silent fallback to software emulation.
+
+| Runtime | Boundary |
+| --- | --- |
+| runc | Shares the host kernel. Only namespaces, cgroups and SELinux separate it. |
+| gVisor | A user-space kernel that intercepts syscalls. Not hardware isolation, and `runsc-strip-selinux` runs it as `container_runtime_t`. |
+| Kata | A hardware VM boundary. QEMU and virtiofsd are still confined by SELinux. The strongest of the three. |
+
+What it doesn't cover:
+
+- **It isn't confidential computing.** There's no TDX or SEV-SNP, so the host and its root user can read guest memory. It protects the host from the pod, not the pod from the host.
+- **QEMU and virtiofsd run on the host.** They're the escape surface. A bug in QEMU's device emulation or in virtiofsd lands in a `container_kvm_t` process, still confined by SELinux and its MCS categories.
+- **Shared mounts cross the boundary.** Volumes and the rootfs come through virtio-fs from the host, so anything mounted into the pod is reachable from inside it.
+
 ## SELinux
 
 Unlike gVisor, Kata keeps SELinux on. With K3s's `--selinux`, the shim starts QEMU and virtiofsd in `container_kvm_t` (from Fedora's `container-selinux`), each pod with its own MCS categories, so an escape from the VM is still confined. Nothing is relabelled and no policy module is added.
