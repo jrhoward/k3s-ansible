@@ -17,6 +17,13 @@
     os_upgrade_node: "{{ ansible_facts['hostname'] }}"
     os_upgrade_kubectl_host: "{{ groups['server'][0] }}"
   tasks:
+    # NVIDIA's toolkit repo needs its key, or dnf can't verify the repo metadata.
+    - name: Import the NVIDIA toolkit repository key
+      when: addon_nvidia_enabled | default(false)
+      ansible.builtin.include_role:
+        name: addon_nvidia
+        tasks_from: toolkit_key.yml
+
     # Upgrades the whole kernel package too, so the new default kernel has all its modules.
     - name: Upgrade every package
       ansible.builtin.dnf:
