@@ -42,6 +42,13 @@
     mode: "0644"
   register: addon_nvidia_toolkit_repo_file
 
+# Without the key in the RPM database, every plain dnf run stops at an import prompt for this repo.
+- name: Import the NVIDIA container toolkit repository key
+  ansible.builtin.rpm_key:
+    key: "{{ addon_nvidia_toolkit_key }}"
+    fingerprint: "{{ addon_nvidia_toolkit_key_fingerprint }}"
+    state: present
+
 - name: Install the NVIDIA driver and container toolkit
   # In check mode a repository that isn't added yet has no packages to find.
   when: not (ansible_check_mode and (addon_nvidia_rpmfusion is changed or addon_nvidia_toolkit_repo_file is changed))
