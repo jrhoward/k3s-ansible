@@ -19,7 +19,7 @@ k3s_cluster:
 
     # Calico. The server config is required, and can't be changed on a running cluster.
     addon_calico_enabled: true
-    # addon_calico_version: v3.33.0
+    # addon_calico_version: v3.33.1
     # addon_calico_encapsulation: VXLAN
     # Felix settings, e.g. a prefix and rate limit for policy Log rules.
     # addon_calico_felix_config:
@@ -32,7 +32,7 @@ k3s_cluster:
 
     # Argo CD. Both files are read from the control node, so they can live in your GitOps repo.
     # addon_argocd_enabled: true
-    # addon_argocd_version: 10.18.0
+    # addon_argocd_version: 10.18.4
     # addon_argocd_values_file: /path/to/argocd/values.yaml
     # addon_argocd_root_app_file: /path/to/root-application.yaml
     # addon_argocd_repo_url: git@github.com:example/gitops.git
@@ -46,7 +46,7 @@ k3s_cluster:
     # gVisor, as the runsc runtime and the gvisor RuntimeClass. Enable it on every node
     # that can run sandboxed pods.
     # addon_gvisor_enabled: true
-    # addon_gvisor_version: 20261102.0
+    # addon_gvisor_version: 20261123.2
 
     # Kata Containers, as the kata runtime and the kata RuntimeClass. Each pod runs in
     # its own lightweight VM, so the host needs KVM (VT-x or AMD-V on in the BIOS).

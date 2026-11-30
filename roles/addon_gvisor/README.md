@@ -36,7 +36,7 @@ spec:
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `addon_gvisor_enabled` | `false` | Turns the role on for a host. |
-| `addon_gvisor_version` | `20261102.0` | gVisor release, without the `release-` prefix. |
+| `addon_gvisor_version` | `20261123.2` | gVisor release, without the `release-` prefix. |
 
 ## SELinux
 
