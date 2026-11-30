@@ -1,0 +1,76 @@
+---
+# Rolling OS package upgrade (Fedora, dnf). One node at a time, servers first.
+# A node is drained and rebooted only when dnf says the update needs it.
+#
+# Limits:
+# - Longhorn's default drain policy blocks the drain while a node holds a volume's
+#   last healthy replica. The drain then times out and the run stops on that node,
+#   which stays cordoned. Fix the volume, then rerun.
+# - With a single server, the API is down while that server reboots.
+# - Check mode lists the package changes only. It doesn't drain or reboot.
+- name: Upgrade OS packages
+  hosts: server:agent
+  become: true
+  gather_facts: true
+  serial: 1
+  vars:
+    os_upgrade_node: "{{ ansible_facts['hostname'] }}"
+    os_upgrade_kubectl_host: "{{ groups['server'][0] }}"
+  tasks:
+    # Upgrades the whole kernel package too, so the new default kernel has all its modules.
+    - name: Upgrade every package
+      ansible.builtin.dnf:
+        name: "*"
+        state: latest  # noqa package-latest
+
+    - name: Check whether the update needs a reboot
+      ansible.builtin.command:
+        cmd: dnf needs-restarting -r
+      register: os_upgrade_needs_reboot
+      changed_when: false
+      failed_when: os_upgrade_needs_reboot.rc not in [0, 1]
+      check_mode: false
+
+    # Same build as addon_nvidia, so the driver loads on the new kernel after the reboot.
+    - name: Build the NVIDIA kernel module for the default boot kernel
+      when:
+        - addon_nvidia_enabled | default(false)
+        - not ansible_check_mode
+      ansible.builtin.shell:
+        cmd: kernel=$(grubby --default-kernel) && akmods --kernels "${kernel#/boot/vmlinuz-}"
+      register: os_upgrade_akmods
+      changed_when: "'Building' in os_upgrade_akmods.stdout"
+
+    - name: Drain, reboot and uncordon the node
+      when:
+        - os_upgrade_needs_reboot.rc == 1
+        - not ansible_check_mode
+      block:
+        - name: Drain the node
+          delegate_to: "{{ os_upgrade_kubectl_host }}"
+          ansible.builtin.command:
+            cmd: >-
+              k3s kubectl drain {{ os_upgrade_node }}
+              --ignore-daemonsets --delete-emptydir-data --timeout=300s
+          changed_when: true
+
+        - name: Reboot
+          ansible.builtin.reboot:
+            reboot_timeout: 900
+
+        # Retries also cover a single server bringing its own API back.
+        - name: Wait for the node to be Ready
+          delegate_to: "{{ os_upgrade_kubectl_host }}"
+          ansible.builtin.command:
+            cmd: k3s kubectl wait --for=condition=Ready node/{{ os_upgrade_node }} --timeout=10s
+          register: os_upgrade_ready
+          until: os_upgrade_ready.rc == 0
+          retries: 30
+          delay: 10
+          changed_when: false
+
+        - name: Uncordon the node
+          delegate_to: "{{ os_upgrade_kubectl_host }}"
+          ansible.builtin.command:
+            cmd: k3s kubectl uncordon {{ os_upgrade_node }}
+          changed_when: true
