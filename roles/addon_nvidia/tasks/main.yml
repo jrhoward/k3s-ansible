@@ -63,12 +63,9 @@
     state: latest  # noqa package-latest
   register: addon_nvidia_upgrade
 
-- name: Build the NVIDIA kernel module for the default boot kernel
-  when: not ansible_check_mode
-  ansible.builtin.shell:
-    cmd: kernel=$(grubby --default-kernel) && akmods --kernels "${kernel#/boot/vmlinuz-}"
-  register: addon_nvidia_akmods
-  changed_when: "'Building' in addon_nvidia_akmods.stdout"
+# Its own file so playbooks/os-upgrade.yml runs the same steps before its reboot.
+- name: Build the NVIDIA kernel module
+  ansible.builtin.import_tasks: build_module.yml
 
 - name: Compare the installed and running driver and kernel
   ansible.builtin.shell:  # noqa command-instead-of-module
