@@ -8,8 +8,10 @@
 #   which stays cordoned. Fix the volume, then rerun.
 # - With a single server, the API is down while that server reboots.
 # - Pods on local-path volumes can't move, so each is down while its node reboots.
-#   After each reboot the run waits for no Pending pods and healthy Longhorn volumes
-#   before the next node, and stops if either doesn't happen.
+#   After each reboot the run waits for no Pending pods before the next node.
+# - Before each drain it waits up to 2 hours for every Longhorn volume to be healthy,
+#   so the previous node's replica rebuild finishes first. The last node's rebuild
+#   is still running when the play ends.
 # - Check mode lists the package changes only. It doesn't drain or reboot.
 - name: Upgrade OS packages
   hosts: server:agent
@@ -54,6 +56,23 @@
         - os_upgrade_needs_reboot.rc == 1
         - not ansible_check_mode
       block:
+        # Before the drain, not after the reboot: a node can be the source of the previous
+        # node's replica rebuild, and draining it restarts the rebuild. A full rebuild of a
+        # 40Gi volume took about an hour, hence the long wait.
+        - name: Wait for Longhorn volumes to be healthy
+          when: addon_longhorn_enabled | default(false)
+          delegate_to: "{{ os_upgrade_kubectl_host }}"
+          ansible.builtin.command:
+            cmd: k3s kubectl -n longhorn-system get volumes.longhorn.io -o jsonpath={.items[*].status.robustness}
+          register: os_upgrade_longhorn
+          until: >-
+            os_upgrade_longhorn.rc == 0
+            and 'degraded' not in os_upgrade_longhorn.stdout
+            and 'faulted' not in os_upgrade_longhorn.stdout
+          retries: 720
+          delay: 10
+          changed_when: false
+
         - name: Drain the node
           delegate_to: "{{ os_upgrade_kubectl_host }}"
           ansible.builtin.command:
@@ -92,21 +111,5 @@
           register: os_upgrade_pending
           until: os_upgrade_pending.rc == 0 and os_upgrade_pending.stdout == ""
           retries: 60
-          delay: 10
-          changed_when: false
-
-        # The rebooted node's replicas rebuild after it returns. Draining the next node
-        # before then can leave a volume on its last replica.
-        - name: Wait for Longhorn volumes to be healthy again
-          when: addon_longhorn_enabled | default(false)
-          delegate_to: "{{ os_upgrade_kubectl_host }}"
-          ansible.builtin.command:
-            cmd: k3s kubectl -n longhorn-system get volumes.longhorn.io -o jsonpath={.items[*].status.robustness}
-          register: os_upgrade_longhorn
-          until: >-
-            os_upgrade_longhorn.rc == 0
-            and 'degraded' not in os_upgrade_longhorn.stdout
-            and 'faulted' not in os_upgrade_longhorn.stdout
-          retries: 90
           delay: 10
           changed_when: false
