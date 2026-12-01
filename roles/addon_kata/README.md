@@ -40,8 +40,8 @@ It uses the release's default configuration (`/opt/kata/share/defaults/kata-cont
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `addon_kata_enabled` | `false` | Turns the role on for a host. |
-| `addon_kata_version` | `4.3.1` | Kata release tag. |
-| `addon_kata_sha256` | 4.3.1's digest | SHA-256 of the amd64 `kata-static` tarball. The release publishes no checksum file, so take it from GitHub's asset digest. Change it with the version. |
+| `addon_kata_version` | `4.4.0` | Kata release tag. |
+| `addon_kata_sha256` | 4.4.0's digest | SHA-256 of the amd64 `kata-static` tarball. The release publishes no checksum file, so take it from GitHub's asset digest. Change it with the version. |
 
 ## Isolation
 

@@ -26,7 +26,7 @@ The role stops with an error if the server config doesn't match. `site.yml` on i
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `addon_calico_enabled` | `false` | Turns the role on. |
-| `addon_calico_version` | `v3.33.0` | Used for the CRDs and the chart. v3.33 is tested on Kubernetes 1.35 to 1.37, so check it against `k3s_version`. |
+| `addon_calico_version` | `v3.33.1` | Used for the CRDs and the chart. v3.33 is tested on Kubernetes 1.35 to 1.37, so check it against `k3s_version`. |
 | `addon_calico_encapsulation` | `VXLAN` | `VXLAN`, `VXLANCrossSubnet` or `None`. BGP is on for the last two. |
 | `addon_calico_felix_config` | `{}` | Merged into the spec of FelixConfiguration `default` after Calico is up, such as `logPrefix` and `logActionRateLimit` for `Log` rules. Felix applies it without a restart. |
 
@@ -52,6 +52,20 @@ To confine containers on enforcing hosts, set `--selinux` in inventory. Tested t
 extra_server_args: "--selinux"
 extra_agent_args: "--selinux"
 ```
+
+## Upgrading
+
+Change `addon_calico_version` and run `playbooks/addons.yml`. The role replaces the CRDs and the operator's `HelmChart`, and the operator rolls out the rest.
+
+**v3.33.0 to v3.33.1:** the new operator (v1.44.1) can deadlock. It registers the validating webhook `tiered-rbac.api.projectcalico.org` (failure policy `Fail`, covering every Calico network policy) before its `calico-webhooks` Service exists. It then can't create its own `calico-system.calico-webhooks` policy, so it never creates that Service. `tigerastatus` shows `apiserver`, `goldmane` and `whisker` degraded with `service "calico-webhooks" not found`, and no Calico network policy can be changed. To break the deadlock, set that one webhook to `Ignore`:
+
+```bash
+kubectl patch validatingwebhookconfiguration api.projectcalico.org --type=json \
+  -p '[{"op":"test","path":"/webhooks/0/name","value":"tiered-rbac.api.projectcalico.org"},
+       {"op":"replace","path":"/webhooks/0/failurePolicy","value":"Ignore"}]'
+```
+
+Within about a minute the operator creates `calico-webhooks`, puts `Fail` back, and every `tigerastatus` turns Available. Check that the policy is `Fail` again afterwards.
 
 ## Limits
 

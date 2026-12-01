@@ -1,7 +1,7 @@
 ---
 addon_argocd_enabled: false
-# Chart 10.18.0 is Argo CD v3.6.1.
-addon_argocd_version: 10.18.0
+# Chart 10.18.4 is Argo CD v3.6.2.
+addon_argocd_version: 10.18.4
 # Local paths on the control node. Leave empty to use chart defaults, and to install with nothing to sync.
 addon_argocd_values_file: ""
 addon_argocd_root_app_file: ""
