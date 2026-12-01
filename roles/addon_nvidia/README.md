@@ -34,9 +34,9 @@ It runs in its own play in `playbooks/addons.yml`, one host at a time, after the
 ## What it does
 
 1. Checks that the host runs Fedora, has an NVIDIA GPU, and has Secure Boot off.
-2. Adds the RPM Fusion free and nonfree repositories and NVIDIA's toolkit repository.
+2. Adds the RPM Fusion free and nonfree repositories and NVIDIA's toolkit repository, and imports the toolkit repository's signing key, pinned by fingerprint.
 3. Installs `akmod-nvidia`, `xorg-x11-drv-nvidia-cuda` and `nvidia-container-toolkit`, then upgrades every package on the host.
-4. Builds the kernel module for the default boot kernel with `akmods`.
+4. Waits for any background `akmods@<kernel>` build, which blocks shutdown while it runs, then builds the kernel module for the default boot kernel with `akmods` and fails if `modinfo` can't find it there. These steps are in `tasks/build_module.yml`, which `playbooks/os-upgrade.yml` also runs.
 5. Reboots if the loaded driver isn't the installed version, or the running kernel isn't the default boot kernel. That covers the first install, where `nouveau` holds the GPU, and every driver or kernel upgrade.
 6. Restarts K3s if the packages changed without a reboot.
 7. Waits for the `nvidia` runtime in K3s's containerd config, checks `nvidia-smi -L`, and waits for the node to be `Ready`.

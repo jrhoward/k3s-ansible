@@ -1,0 +1,30 @@
+---
+# Shared with playbooks/os-upgrade.yml. Run after a package upgrade, before any reboot.
+
+# Installing a kernel starts akmods@<kernel>.service in the background. It holds a
+# shutdown block inhibitor while it builds, so a reboot would be refused until it ends.
+- name: Wait for background akmods builds to finish
+  ansible.builtin.command:  # noqa command-instead-of-module
+    cmd: systemctl list-units 'akmods@*' --state=activating --plain --no-legend
+  register: addon_nvidia_akmods_jobs
+  until: addon_nvidia_akmods_jobs.stdout == ""
+  retries: 90
+  delay: 10
+  changed_when: false
+  check_mode: false
+
+# The background build can fail when kernel-devel lands later in the same transaction,
+# so build explicitly for the kernel the host will boot.
+- name: Build the NVIDIA kernel module for the default boot kernel
+  when: not ansible_check_mode
+  ansible.builtin.shell:
+    cmd: kernel=$(grubby --default-kernel) && akmods --kernels "${kernel#/boot/vmlinuz-}"
+  register: addon_nvidia_akmods
+  changed_when: "'Building' in addon_nvidia_akmods.stdout"
+
+# Fail here rather than reboot into a kernel the driver can't load on.
+- name: Check the NVIDIA module exists for the default boot kernel
+  when: not ansible_check_mode
+  ansible.builtin.shell:
+    cmd: kernel=$(grubby --default-kernel) && modinfo -k "${kernel#/boot/vmlinuz-}" -F version nvidia
+  changed_when: false

@@ -1,0 +1,115 @@
+---
+# Rolling OS package upgrade (Fedora, dnf). One node at a time, servers first.
+# A node is drained and rebooted only when dnf says the update needs it.
+#
+# Limits:
+# - Longhorn's default drain policy blocks the drain while a node holds a volume's
+#   last healthy replica. The drain then times out and the run stops on that node,
+#   which stays cordoned. Fix the volume, then rerun.
+# - With a single server, the API is down while that server reboots.
+# - Pods on local-path volumes can't move, so each is down while its node reboots.
+#   After each reboot the run waits for no Pending pods before the next node.
+# - Before each drain it waits up to 2 hours for every Longhorn volume to be healthy,
+#   so the previous node's replica rebuild finishes first. The last node's rebuild
+#   is still running when the play ends.
+# - Check mode lists the package changes only. It doesn't drain or reboot.
+- name: Upgrade OS packages
+  hosts: server:agent
+  become: true
+  gather_facts: true
+  serial: 1
+  vars:
+    os_upgrade_node: "{{ ansible_facts['hostname'] }}"
+    os_upgrade_kubectl_host: "{{ groups['server'][0] }}"
+  tasks:
+    # NVIDIA's toolkit repo needs its key, or dnf can't verify the repo metadata.
+    - name: Import the NVIDIA toolkit repository key
+      when: addon_nvidia_enabled | default(false)
+      ansible.builtin.include_role:
+        name: addon_nvidia
+        tasks_from: toolkit_key.yml
+
+    # Upgrades the whole kernel package too, so the new default kernel has all its modules.
+    - name: Upgrade every package
+      ansible.builtin.dnf:
+        name: "*"
+        state: latest  # noqa package-latest
+
+    - name: Check whether the update needs a reboot
+      ansible.builtin.command:
+        cmd: dnf needs-restarting -r
+      register: os_upgrade_needs_reboot
+      changed_when: false
+      failed_when: os_upgrade_needs_reboot.rc not in [0, 1]
+      check_mode: false
+
+    # Waits out the background akmods build (it blocks shutdown), builds for the new
+    # default kernel, and fails before the reboot if the module isn't there.
+    - name: Build the NVIDIA kernel module
+      when: addon_nvidia_enabled | default(false)
+      ansible.builtin.include_role:
+        name: addon_nvidia
+        tasks_from: build_module.yml
+
+    - name: Drain, reboot and uncordon the node
+      when:
+        - os_upgrade_needs_reboot.rc == 1
+        - not ansible_check_mode
+      block:
+        # Before the drain, not after the reboot: a node can be the source of the previous
+        # node's replica rebuild, and draining it restarts the rebuild. A full rebuild of a
+        # large volume can take an hour, hence the long wait.
+        - name: Wait for Longhorn volumes to be healthy
+          when: addon_longhorn_enabled | default(false)
+          delegate_to: "{{ os_upgrade_kubectl_host }}"
+          ansible.builtin.command:
+            cmd: k3s kubectl -n longhorn-system get volumes.longhorn.io -o jsonpath={.items[*].status.robustness}
+          register: os_upgrade_longhorn
+          until: >-
+            os_upgrade_longhorn.rc == 0
+            and 'degraded' not in os_upgrade_longhorn.stdout
+            and 'faulted' not in os_upgrade_longhorn.stdout
+          retries: 720
+          delay: 10
+          changed_when: false
+
+        - name: Drain the node
+          delegate_to: "{{ os_upgrade_kubectl_host }}"
+          ansible.builtin.command:
+            cmd: >-
+              k3s kubectl drain {{ os_upgrade_node }}
+              --ignore-daemonsets --delete-emptydir-data --timeout=300s
+          changed_when: true
+
+        - name: Reboot
+          ansible.builtin.reboot:
+            reboot_timeout: 900
+
+        # Retries also cover a single server bringing its own API back.
+        - name: Wait for the node to be Ready
+          delegate_to: "{{ os_upgrade_kubectl_host }}"
+          ansible.builtin.command:
+            cmd: k3s kubectl wait --for=condition=Ready node/{{ os_upgrade_node }} --timeout=10s
+          register: os_upgrade_ready
+          until: os_upgrade_ready.rc == 0
+          retries: 30
+          delay: 10
+          changed_when: false
+
+        - name: Uncordon the node
+          delegate_to: "{{ os_upgrade_kubectl_host }}"
+          ansible.builtin.command:
+            cmd: k3s kubectl uncordon {{ os_upgrade_node }}
+          changed_when: true
+
+        # Local-path pods can't move, so they sit Pending until their node is back.
+        # Don't touch the next node until everything evicted is running again.
+        - name: Wait for evicted pods to be scheduled again
+          delegate_to: "{{ os_upgrade_kubectl_host }}"
+          ansible.builtin.command:
+            cmd: k3s kubectl get pods -A --field-selector=status.phase=Pending -o name
+          register: os_upgrade_pending
+          until: os_upgrade_pending.rc == 0 and os_upgrade_pending.stdout == ""
+          retries: 60
+          delay: 10
+          changed_when: false
