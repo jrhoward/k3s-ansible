@@ -53,6 +53,20 @@ extra_server_args: "--selinux"
 extra_agent_args: "--selinux"
 ```
 
+## Upgrading
+
+Change `addon_calico_version` and run `playbooks/addons.yml`. The role replaces the CRDs and the operator's `HelmChart`, and the operator rolls out the rest.
+
+**v3.33.0 to v3.33.1:** the new operator (v1.44.1) can deadlock. It registers the validating webhook `tiered-rbac.api.projectcalico.org` (failure policy `Fail`, covering every Calico network policy) before its `calico-webhooks` Service exists. It then can't create its own `calico-system.calico-webhooks` policy, so it never creates that Service. `tigerastatus` shows `apiserver`, `goldmane` and `whisker` degraded with `service "calico-webhooks" not found`, and no Calico network policy can be changed. To break the deadlock, set that one webhook to `Ignore`:
+
+```bash
+kubectl patch validatingwebhookconfiguration api.projectcalico.org --type=json \
+  -p '[{"op":"test","path":"/webhooks/0/name","value":"tiered-rbac.api.projectcalico.org"},
+       {"op":"replace","path":"/webhooks/0/failurePolicy","value":"Ignore"}]'
+```
+
+Within about a minute the operator creates `calico-webhooks`, puts `Fail` back, and every `tigerastatus` turns Available. Check that the policy is `Fail` again afterwards.
+
 ## Limits
 
 - K3s v1.36 or later. The operator's v3 CRD mode needs `MutatingAdmissionPolicy`, which is off by default before Kubernetes 1.36.
