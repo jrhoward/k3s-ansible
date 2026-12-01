@@ -58,7 +58,7 @@
       block:
         # Before the drain, not after the reboot: a node can be the source of the previous
         # node's replica rebuild, and draining it restarts the rebuild. A full rebuild of a
-        # 40Gi volume took about an hour, hence the long wait.
+        # large volume can take an hour, hence the long wait.
         - name: Wait for Longhorn volumes to be healthy
           when: addon_longhorn_enabled | default(false)
           delegate_to: "{{ os_upgrade_kubectl_host }}"
