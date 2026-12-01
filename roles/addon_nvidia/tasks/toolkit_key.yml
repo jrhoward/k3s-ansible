@@ -1,0 +1,7 @@
+---
+# Without the key in the RPM database, every plain dnf run stops at an import prompt for this repo.
+- name: Import the NVIDIA container toolkit repository key
+  ansible.builtin.rpm_key:
+    key: "{{ addon_nvidia_toolkit_key }}"
+    fingerprint: "{{ addon_nvidia_toolkit_key_fingerprint }}"
+    state: present
