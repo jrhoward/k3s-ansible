@@ -23,8 +23,8 @@
     - role: addon_argocd
       when: addon_argocd_enabled
 
-# Servers one at a time, since it restarts the API server.
-- name: Publish service account issuer discovery
+# Servers one at a time, since each role restarts the API server.
+- name: Configure the API server
   hosts: server
   gather_facts: false
   become: true
@@ -32,6 +32,8 @@
   roles:
     - role: addon_oidc_discovery
       when: addon_oidc_discovery_enabled
+    - role: addon_audit
+      when: addon_audit_enabled
 
 # One host at a time, since each restarts K3s.
 - name: Install sandbox runtimes
