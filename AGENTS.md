@@ -78,6 +78,7 @@ Prefer K3s's own deploy controller: template a `HelmChart` CR or plain manifest 
 - **Zones:** `prereq` adds the nodes' `default_ipv4` addresses to `internal` and opens K3s ports there, and adds the pod and service CIDRs to `trusted`. Clients that aren't nodes, such as the workstation on `192.168.8.0/24`, land in the default zone, so their ports (6443) go in `addon_firewalld_ports`.
 - **Wi-Fi:** a node whose default route is Wi-Fi gets the wrong address in `internal`. Keep the wired route as default.
 - **Ingress:** ServiceLB hostPorts are forwarded to pod IPs in `trusted`, so 80/443 need no INPUT rule.
+- **Closing rules:** `prereq` reopens Flannel's ports on every `site.yml` run, so `addon_firewalld_closed` is applied in `addons.yml`, after it. Don't close `ssh` in the default zone: Ansible connects through it.
 
 ## Calico
 

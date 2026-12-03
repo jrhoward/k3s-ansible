@@ -15,7 +15,7 @@ k3s_cluster:
 ansible-playbook playbooks/cluster.yml -i inventory.yml
 ```
 
-`addons.yml` alone doesn't run this role, and it doesn't add the `prereq` rules either.
+`addons.yml` alone doesn't start firewalld or add the `prereq` rules. It only removes `addon_firewalld_closed`.
 
 ## Zones
 
@@ -35,6 +35,21 @@ Traefik's ServiceLB hostPorts (80/443) are DNAT'd to a pod IP and forwarded into
 |---|---|---|
 | `addon_firewalld_enabled` | `false` | Run the role. Needs `manage_firewall: true`. |
 | `addon_firewalld_ports` | `["6443/tcp"]` | `port/proto` entries to open in the default zone. |
+| `addon_firewalld_closed` | `[]` | Rules to remove, each `{zone, service}` or `{zone, port}`, with no `zone` meaning the default zone. `addons.yml` removes them, after `site.yml`, because `prereq` adds its ports back on every run. A plain `site.yml` run reopens the Flannel ports until the next `addons.yml`. |
+
+To close Fedora's zone defaults and the Flannel ports, which Calico doesn't use, while keeping SSH from the default zone:
+
+```yaml
+addon_firewalld_closed:
+  - {zone: internal, service: ssh}
+  - {zone: internal, service: mdns}
+  - {zone: internal, service: samba-client}
+  - {zone: internal, service: dhcpv6-client}
+  - {zone: internal, port: 8472/udp}
+  - {zone: internal, port: 51820/udp}
+  - {zone: internal, port: 51821/udp}
+  - {service: cockpit}
+```
 
 ## Rollout and rollback
 

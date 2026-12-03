@@ -4,3 +4,6 @@ addon_firewalld_enabled: false
 # prereq opens the K3s ports only in zone internal, whose sources are the nodes' addresses.
 addon_firewalld_ports:
   - 6443/tcp
+# Rules to remove after prereq has run, each {zone, service} or {zone, port}.
+# Leave out a zone to use the default zone.
+addon_firewalld_closed: []

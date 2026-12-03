@@ -1,0 +1,11 @@
+---
+# Runs from addons.yml, after site.yml: prereq adds its ports back on every run.
+- name: Remove unneeded firewalld rules
+  ansible.posix.firewalld:
+    zone: "{{ item.zone | default(omit) }}"
+    service: "{{ item.service | default(omit) }}"
+    port: "{{ item.port | default(omit) }}"
+    state: disabled
+    permanent: true
+    immediate: true
+  loop: "{{ addon_firewalld_closed }}"
