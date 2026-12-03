@@ -1,0 +1,33 @@
+---
+# Running firewalld with no K3s rules would cut the cluster off.
+- name: Check that prereq will add the K3s rules
+  run_once: true
+  ansible.builtin.assert:
+    that:
+      - manage_firewall | default(true) | bool
+    fail_msg: addon_firewalld_enabled needs manage_firewall true, or nothing opens the K3s ports.
+
+# prereq and addon_calico only add their rules when firewalld is already running.
+- name: Start firewalld
+  ansible.builtin.systemd_service:
+    name: firewalld
+    enabled: true
+    state: started
+
+# systemd can report it started before the daemon answers on D-Bus.
+- name: Wait for firewalld to answer
+  ansible.builtin.command:
+    cmd: firewall-cmd --state
+  register: addon_firewalld_state
+  until: addon_firewalld_state.rc == 0
+  retries: 30
+  delay: 2
+  changed_when: false
+
+- name: Open ports for clients that aren't nodes
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    state: enabled
+    permanent: true
+    immediate: true
+  loop: "{{ addon_firewalld_ports }}"

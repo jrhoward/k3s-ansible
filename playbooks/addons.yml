@@ -1,4 +1,16 @@
 ---
+# After site.yml, since prereq adds its ports back on every run.
+- name: Remove unneeded firewalld rules
+  hosts: k3s_cluster
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Remove the rules in addon_firewalld_closed
+      when: addon_firewalld_enabled | default(false)
+      ansible.builtin.include_role:
+        name: addon_firewalld
+        tasks_from: close
+
 - name: Install add-ons
   hosts: k3s_cluster
   gather_facts: true

@@ -17,6 +17,12 @@ k3s_cluster:
     token: "changeme!"
     api_endpoint: "{{ hostvars[groups['server'][0]]['ansible_host'] | default(groups['server'][0]) }}"
 
+    # firewalld: started before site.yml, so prereq adds the K3s rules. Needs manage_firewall.
+    # addon_firewalld_enabled: true
+    # addon_firewalld_ports: [6443/tcp]       # default zone, for clients that aren't nodes
+    # addon_firewalld_closed:                  # removed in addons.yml, after prereq
+    #   - {zone: internal, port: 8472/udp}     # Flannel VXLAN, unused with Calico
+
     # Calico. The server config is required, and can't be changed on a running cluster.
     addon_calico_enabled: true
     # addon_calico_version: v3.33.1
