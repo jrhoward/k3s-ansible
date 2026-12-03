@@ -1,4 +1,13 @@
 ---
+# prereq and addon_calico add their rules only when firewalld is running.
+- name: Start firewalld
+  hosts: k3s_cluster
+  gather_facts: false
+  become: true
+  roles:
+    - role: addon_firewalld
+      when: addon_firewalld_enabled | default(false)
+
 - name: Setup K3s
   ansible.builtin.import_playbook: site.yml
 

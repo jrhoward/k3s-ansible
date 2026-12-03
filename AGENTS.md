@@ -33,6 +33,7 @@ roles/addon_nvidia/             # host driver and toolkit, per host, not a HelmC
 roles/addon_gvisor/             # runsc runtime per host, plus the gvisor RuntimeClass
 roles/addon_kata/               # Kata runtime per host (upstream release), plus the kata RuntimeClass
 roles/addon_oidc_discovery/     # anonymous read of the SA issuer discovery paths, per server
+roles/addon_firewalld/          # starts firewalld before site.yml, opens non-node client ports
 playbooks/addons.yml            # add-ons only, for an existing cluster
 playbooks/cluster.yml           # import_playbook site.yml, then addons.yml
 playbooks/cluster-reset.yml     # import_playbook reset.yml, then add-on host cleanup
@@ -70,6 +71,13 @@ Prefer K3s's own deploy controller: template a `HelmChart` CR or plain manifest 
 - **Upstream role defaults aren't visible to other roles.** `api_port`, `server_group` and `agent_group` live in `roles/*/defaults`, so a new role must define its own or read them from inventory.
 - **Facts aren't available when `addons.yml` runs alone.** `prereq` gathers them in `site.yml`. Set `gather_facts: true` and call `ansible.builtin.service_facts` before any firewall logic.
 - **`k3s_upgrade` rewrites `config.yaml`** from the same `server_config_yaml`, so keep those settings in inventory rather than editing nodes by hand.
+
+## firewalld
+
+- **Ordering:** `prereq` and `addon_calico` add rules only when firewalld is running, so `addon_firewalld` starts it in a play before `site.yml` in `cluster.yml`.
+- **Zones:** `prereq` adds the nodes' `default_ipv4` addresses to `internal` and opens K3s ports there, and adds the pod and service CIDRs to `trusted`. Clients that aren't nodes, such as the workstation on `192.168.8.0/24`, land in the default zone, so their ports (6443) go in `addon_firewalld_ports`.
+- **Wi-Fi:** a node whose default route is Wi-Fi gets the wrong address in `internal`. Keep the wired route as default.
+- **Ingress:** ServiceLB hostPorts are forwarded to pod IPs in `trusted`, so 80/443 need no INPUT rule.
 
 ## Calico
 
