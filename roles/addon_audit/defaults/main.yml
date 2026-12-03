@@ -1,0 +1,6 @@
+---
+addon_audit_enabled: false
+# Rotation of the node-local file. It's a buffer for Fluent Bit; VictoriaLogs keeps the history.
+addon_audit_log_maxsize: 100  # MB per file
+addon_audit_log_maxbackup: 3
+addon_audit_log_maxage: 2  # days

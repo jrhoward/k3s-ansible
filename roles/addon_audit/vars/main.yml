@@ -1,0 +1,5 @@
+---
+addon_audit_config_dir: /etc/rancher/k3s
+addon_audit_policy_file: "{{ addon_audit_config_dir }}/addon-audit-policy.yaml"
+# Under /var/log, which Fluent Bit already mounts on every node.
+addon_audit_log_path: /var/log/kubernetes/audit/audit.log

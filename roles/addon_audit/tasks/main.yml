@@ -1,0 +1,37 @@
+---
+- name: Create the audit log directory
+  ansible.builtin.file:
+    path: "{{ addon_audit_log_path | dirname }}"
+    state: directory
+    mode: "0700"
+
+# The drop-in is 0644 like upstream's config.yaml, because every k3s and
+# kubectl command reads config.yaml.d. It holds only paths and numbers.
+- name: Create K3s's config drop-in directory
+  ansible.builtin.file:
+    path: "{{ addon_audit_config_dir }}/config.yaml.d"
+    state: directory
+    mode: "0755"
+
+- name: Configure API server auditing
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: audit-policy.yaml.j2, dest: "{{ addon_audit_policy_file }}", mode: "0600" }
+    - { src: k3s-config.yaml.j2, dest: "{{ addon_audit_config_dir }}/config.yaml.d/addon-audit.yaml", mode: "0644" }
+  notify: Restart K3s to apply the audit config
+
+- name: Restart K3s now, before waiting for it
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for the API server to be ready
+  when: not ansible_check_mode
+  ansible.builtin.command:
+    cmd: k3s kubectl get --raw /readyz
+  register: addon_audit_ready
+  until: addon_audit_ready.rc == 0
+  retries: 30
+  delay: 5
+  changed_when: false

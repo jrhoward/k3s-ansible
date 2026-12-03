@@ -1,0 +1,5 @@
+---
+- name: Restart K3s to apply the audit config
+  ansible.builtin.service:
+    name: k3s
+    state: restarted

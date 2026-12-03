@@ -1,0 +1,61 @@
+---
+# The first matching rule wins.
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages:
+  - RequestReceived
+rules:
+  # Service account token issuance (TokenRequest): the kubelet's projected
+  # tokens and "kubectl create token". Request level logs the audiences, expiry
+  # and bound object, and the API server adds the token's JTI as the
+  # authentication.kubernetes.io/issued-credential-id annotation. Never
+  # RequestResponse: the response holds the token.
+  - level: Request
+    verbs: ["create"]
+    resources:
+      - group: ""
+        resources: ["serviceaccounts/token"]
+
+  # A TokenReview's request body is the token itself, so metadata only.
+  - level: Metadata
+    resources:
+      - group: authentication.k8s.io
+        resources: ["tokenreviews"]
+
+  # Reads by the control plane's certificate users and the kubelets. These
+  # aren't service accounts, whose requests all fall through to Metadata.
+  - level: None
+    users:
+      - system:kube-proxy
+      - system:kube-scheduler
+      - system:kube-controller-manager
+    verbs: ["get", "list", "watch"]
+  - level: None
+    userGroups: ["system:nodes"]
+    verbs: ["get", "list", "watch"]
+
+  # Leader-election renewals and event recording, every few seconds. Creating
+  # or deleting a lease is still logged.
+  - level: None
+    verbs: ["get", "update", "patch"]
+    resources:
+      - group: coordination.k8s.io
+        resources: ["leases"]
+  - level: None
+    resources:
+      - group: ""
+        resources: ["events"]
+      - group: events.k8s.io
+        resources: ["events"]
+
+  - level: None
+    nonResourceURLs:
+      - /healthz*
+      - /livez*
+      - /readyz*
+      - /version
+
+  # Everything else, including every request a service account token
+  # authenticates and the issuer discovery and JWKS fetches: who, what, when,
+  # the object and the response code, with no bodies.
+  - level: Metadata

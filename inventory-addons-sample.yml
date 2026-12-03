@@ -49,6 +49,10 @@ k3s_cluster:
     # verifiers can fetch the JWKS live. Restarts each server.
     # addon_oidc_discovery_enabled: true
 
+    # API audit log at /var/log/kubernetes/audit/audit.log on each server, with service
+    # account token issuance and use. Restarts each server.
+    # addon_audit_enabled: true
+
     # gVisor, as the runsc runtime and the gvisor RuntimeClass. Enable it on every node
     # that can run sandboxed pods.
     # addon_gvisor_enabled: true

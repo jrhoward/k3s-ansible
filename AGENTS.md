@@ -33,6 +33,7 @@ roles/addon_nvidia/             # host driver and toolkit, per host, not a HelmC
 roles/addon_gvisor/             # runsc runtime per host, plus the gvisor RuntimeClass
 roles/addon_kata/               # Kata runtime per host (upstream release), plus the kata RuntimeClass
 roles/addon_oidc_discovery/     # anonymous read of the SA issuer discovery paths, per server
+roles/addon_audit/              # API audit policy and log file, per server
 roles/addon_firewalld/          # starts firewalld before site.yml, opens non-node client ports
 playbooks/addons.yml            # add-ons only, for an existing cluster
 playbooks/cluster.yml           # import_playbook site.yml, then addons.yml

@@ -1,0 +1,8 @@
+---
+# "+" appends to the other drop-ins' API server args instead of replacing them.
+kube-apiserver-arg+:
+  - audit-policy-file={{ addon_audit_policy_file }}
+  - audit-log-path={{ addon_audit_log_path }}
+  - audit-log-maxsize={{ addon_audit_log_maxsize }}
+  - audit-log-maxbackup={{ addon_audit_log_maxbackup }}
+  - audit-log-maxage={{ addon_audit_log_maxage }}
