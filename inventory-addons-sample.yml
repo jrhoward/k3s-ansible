@@ -22,6 +22,8 @@ k3s_cluster:
     # addon_firewalld_ports: [6443/tcp]       # default zone, for clients that aren't nodes
     # addon_firewalld_closed:                  # removed in addons.yml, after prereq
     #   - {zone: internal, port: 8472/udp}     # Flannel VXLAN, unused with Calico
+    # addon_firewalld_opened:                  # added in addons.yml, after prereq
+    #   - {zone: internal, port: 9100/tcp}     # node-exporter, scraped from another node
 
     # Calico. The server config is required, and can't be changed on a running cluster.
     addon_calico_enabled: true
