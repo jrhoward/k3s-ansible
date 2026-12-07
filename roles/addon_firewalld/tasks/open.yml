@@ -1,0 +1,11 @@
+---
+# Runs from addons.yml, after site.yml, so a rule in a zone prereq manages stays put.
+- name: Add extra firewalld rules
+  ansible.posix.firewalld:
+    zone: "{{ item.zone | default(omit) }}"
+    service: "{{ item.service | default(omit) }}"
+    port: "{{ item.port | default(omit) }}"
+    state: enabled
+    permanent: true
+    immediate: true
+  loop: "{{ addon_firewalld_opened }}"

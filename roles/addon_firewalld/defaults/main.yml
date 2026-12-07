@@ -7,3 +7,6 @@ addon_firewalld_ports:
 # Rules to remove after prereq has run, each {zone, service} or {zone, port}.
 # Leave out a zone to use the default zone.
 addon_firewalld_closed: []
+# Rules to add after prereq has run, each {zone, service} or {zone, port}, for
+# example a node-to-node port prereq doesn't open.
+addon_firewalld_opened: []
