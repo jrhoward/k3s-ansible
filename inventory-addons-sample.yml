@@ -25,6 +25,10 @@ k3s_cluster:
     # addon_firewalld_opened:                  # added in addons.yml, after prereq
     #   - {zone: internal, port: 9100/tcp}     # node-exporter, scraped from another node
 
+    # smartd warnings to Apprise (its Service ClusterIP; hosts can't resolve cluster DNS).
+    # addon_smartd_enabled: true
+    # addon_smartd_apprise_url: http://10.43.110.44:8000/notify
+
     # Calico. The server config is required, and can't be changed on a running cluster.
     addon_calico_enabled: true
     # addon_calico_version: v3.33.1
