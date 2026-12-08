@@ -1,0 +1,5 @@
+---
+addon_smartd_enabled: false
+# Apprise's stateless notify endpoint, reached from the host. Use the Service's
+# ClusterIP (hosts can't resolve cluster DNS), pinned in its Service so it can't change.
+addon_smartd_apprise_url: ""
