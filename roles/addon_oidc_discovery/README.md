@@ -4,6 +4,12 @@ Lets anonymous clients read the service account issuer's discovery documents, `/
 
 K3s runs the API server with `--anonymous-auth=false`, so these paths normally return 401 to a client without credentials, and only service accounts are bound to `system:service-account-issuer-discovery`. Envoy's remote JWKS fetch can't send credentials.
 
+## What uses it
+
+Only Agent Router in the lab repo (`home-lab-platform/manifests/agent-router/auth.yaml`). Its Envoy `jwt_authn` filter fetches the JWKS to check the agents' tokens: projected, audience `agent-router`, 600 s (`charts/zeroclaw`). There's no TokenReview, so a token can't be revoked; to cut an agent off, remove it from the allowlist.
+
+**Not AWS.** Nothing federates these tokens to AWS: there's no IAM OIDC provider and no `AssumeRoleWithWebIdentity` (IRSA). AWS access uses IAM Roles Anywhere with X.509 certificates (the lab repo's `pki/README.md`).
+
 ## Usage
 
 ```yaml
