@@ -67,6 +67,10 @@
 - name: Build the NVIDIA kernel module
   ansible.builtin.import_tasks: build_module.yml
 
+# Its own file so playbooks/os-upgrade.yml sets it before a release upgrade.
+- name: Order K3s after akmods
+  ansible.builtin.import_tasks: k3s_after_akmods.yml
+
 - name: Compare the installed and running driver and kernel
   ansible.builtin.shell:  # noqa command-instead-of-module
     cmd: |

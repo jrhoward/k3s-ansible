@@ -61,6 +61,13 @@
         name: addon_nvidia
         tasks_from: build_module.yml
 
+    # The new release's first boot builds the driver in parallel with K3s otherwise.
+    - name: Order K3s after akmods
+      when: addon_nvidia_enabled | default(false)
+      ansible.builtin.include_role:
+        name: addon_nvidia
+        tasks_from: k3s_after_akmods.yml
+
     # Installed in the offline boot below. Nothing may change the RPM database after this.
     - name: Download the release upgrade
       when:
