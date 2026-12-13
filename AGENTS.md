@@ -38,7 +38,7 @@ roles/addon_firewalld/          # starts firewalld before site.yml, opens non-no
 playbooks/addons.yml            # add-ons only, for an existing cluster
 playbooks/cluster.yml           # import_playbook site.yml, then addons.yml
 playbooks/cluster-reset.yml     # import_playbook reset.yml, then add-on host cleanup
-playbooks/os-upgrade.yml        # rolling dnf upgrade: drain, reboot, uncordon per node
+playbooks/os-upgrade.yml        # rolling dnf upgrade or Fedora release upgrade: drain, reboot, uncordon per node
 inventory-addons-sample.yml     # sample vars, since inventory-sample.yml is upstream's
 tests/addons.yml                # inventory for a new workflow
 .github/workflows/addons.yml    # a new workflow; don't edit integration.yml
