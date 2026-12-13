@@ -2,6 +2,10 @@
 # Rolling OS package upgrade (Fedora, dnf). One node at a time, servers first.
 # A node is drained and rebooted only when dnf says the update needs it.
 #
+# Fedora release upgrade: pass -e os_upgrade_releasever=45. Nodes below that release
+# are updated, then upgraded with dnf system-upgrade and its offline reboot. Nodes
+# already on it get the plain update, so a failed run can simply be rerun.
+#
 # Limits:
 # - Longhorn's default drain policy blocks the drain while a node holds a volume's
 #   last healthy replica. The drain then times out and the run stops on that node,
@@ -21,6 +25,10 @@
   vars:
     os_upgrade_node: "{{ ansible_facts['hostname'] }}"
     os_upgrade_kubectl_host: "{{ groups['server'][0] }}"
+    # A release upgrade replaces the versioned python3.N that discovery found at the start.
+    ansible_python_interpreter: /usr/bin/python3
+    os_upgrade_release: >-
+      {{ (os_upgrade_releasever | default(0) | int) > (ansible_facts['distribution_major_version'] | int) }}
   tasks:
     # NVIDIA's toolkit repo needs its key, or dnf can't verify the repo metadata.
     - name: Import the NVIDIA toolkit repository key
@@ -45,15 +53,53 @@
 
     # Waits out the background akmods build (it blocks shutdown), builds for the new
     # default kernel, and fails before the reboot if the module isn't there.
+    # Also before a release download: akmods installs a kmod package, and any RPM change
+    # after the download makes the offline reboot refuse to start.
     - name: Build the NVIDIA kernel module
       when: addon_nvidia_enabled | default(false)
       ansible.builtin.include_role:
         name: addon_nvidia
         tasks_from: build_module.yml
 
+    # The new release's first boot builds the driver in parallel with K3s otherwise.
+    - name: Order K3s after akmods
+      when: addon_nvidia_enabled | default(false)
+      ansible.builtin.include_role:
+        name: addon_nvidia
+        tasks_from: k3s_after_akmods.yml
+
+    # Installed in the offline boot below. Nothing may change the RPM database after this.
+    - name: Download the release upgrade
+      when:
+        - os_upgrade_release
+        - not ansible_check_mode
+      ansible.builtin.command:
+        cmd: dnf -y system-upgrade download --releasever={{ os_upgrade_releasever }}
+      changed_when: true
+
+    # E.g. after a run that failed between the offline upgrade and the second reboot.
+    - name: Check whether the NVIDIA driver is loaded before
+      when: addon_nvidia_enabled | default(false)
+      ansible.builtin.stat:
+        path: /sys/module/nvidia
+      register: os_upgrade_nvidia_before
+
+    # A failed earlier run can leave this node drained. Longhorn won't rebuild onto a
+    # cordoned node, so a volume that fits nowhere else would stay degraded and the
+    # Longhorn wait would never end. And a rerun that needs no reboot must still uncordon.
+    - name: Uncordon the node left drained by an earlier run
+      when: not ansible_check_mode
+      delegate_to: "{{ os_upgrade_kubectl_host }}"
+      ansible.builtin.command:
+        cmd: k3s kubectl uncordon {{ os_upgrade_node }}
+      register: os_upgrade_uncordon_first
+      changed_when: "'already uncordoned' not in os_upgrade_uncordon_first.stdout"
+
     - name: Drain, reboot and uncordon the node
       when:
-        - os_upgrade_needs_reboot.rc == 1
+        - >-
+          os_upgrade_needs_reboot.rc == 1 or os_upgrade_release
+          or not (os_upgrade_nvidia_before.stat.exists | default(true))
         - not ansible_check_mode
       block:
         # Before the drain, not after the reboot: a node can be the source of the previous
@@ -81,7 +127,43 @@
               --ignore-daemonsets --delete-emptydir-data --timeout=300s
           changed_when: true
 
+        # The offline upgrade boots twice and can take a long time between them.
         - name: Reboot
+          ansible.builtin.reboot:
+            reboot_command: "{{ 'dnf -y offline reboot' if os_upgrade_release else omit }}"
+            reboot_timeout: "{{ 3600 if os_upgrade_release else 900 }}"
+
+        # A failed offline transaction boots back into the old release. Stop on the node.
+        - name: Check the node is on the new release
+          when: os_upgrade_release
+          ansible.builtin.command:  # noqa command-instead-of-module
+            cmd: rpm -E %fedora
+          register: os_upgrade_new_release
+          changed_when: false
+          failed_when: os_upgrade_new_release.stdout != os_upgrade_releasever | string
+
+        # The driver can't load at boot before the module for the new kernel is built.
+        - name: Build the NVIDIA kernel module for the new release
+          when:
+            - os_upgrade_release
+            - addon_nvidia_enabled | default(false)
+          ansible.builtin.include_role:
+            name: addon_nvidia
+            tasks_from: build_module.yml
+
+        - name: Check whether the NVIDIA driver is loaded
+          when:
+            - os_upgrade_release
+            - addon_nvidia_enabled | default(false)
+          ansible.builtin.stat:
+            path: /sys/module/nvidia
+          register: os_upgrade_nvidia_loaded
+
+        - name: Reboot to load the NVIDIA driver
+          when:
+            - os_upgrade_release
+            - addon_nvidia_enabled | default(false)
+            - not os_upgrade_nvidia_loaded.stat.exists
           ansible.builtin.reboot:
             reboot_timeout: 900
 

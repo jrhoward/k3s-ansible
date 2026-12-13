@@ -37,9 +37,10 @@ It runs in its own play in `playbooks/addons.yml`, one host at a time, after the
 2. Adds the RPM Fusion free and nonfree repositories and NVIDIA's toolkit repository, and imports the toolkit repository's signing key, pinned by fingerprint.
 3. Installs `akmod-nvidia`, `xorg-x11-drv-nvidia-cuda` and `nvidia-container-toolkit`, then upgrades every package on the host.
 4. Waits for any background `akmods@<kernel>` build, which blocks shutdown while it runs, then builds the kernel module for the default boot kernel with `akmods` and fails if `modinfo` can't find it there. These steps are in `tasks/build_module.yml`, which `playbooks/os-upgrade.yml` also runs.
-5. Reboots if the loaded driver isn't the installed version, or the running kernel isn't the default boot kernel. That covers the first install, where `nouveau` holds the GPU, and every driver or kernel upgrade.
-6. Restarts K3s if the packages changed without a reboot.
-7. Waits for the `nvidia` runtime in K3s's containerd config, checks `nvidia-smi -L`, and waits for the node to be `Ready`.
+5. Orders K3s `After=akmods.service` with a systemd drop-in, `addon-nvidia.conf`. On the first boot of a new kernel, akmods builds and loads the driver while K3s starts. Without the drop-in, the GPU Operator's validator finds no host driver, switches to containerized-driver mode, and stays stuck. These steps are in `tasks/k3s_after_akmods.yml`, which `playbooks/os-upgrade.yml` also runs.
+6. Reboots if the loaded driver isn't the installed version, or the running kernel isn't the default boot kernel. That covers the first install, where `nouveau` holds the GPU, and every driver or kernel upgrade.
+7. Restarts K3s if the packages changed without a reboot.
+8. Waits for the `nvidia` runtime in K3s's containerd config, checks `nvidia-smi -L`, and waits for the node to be `Ready`.
 
 ## Variables
 

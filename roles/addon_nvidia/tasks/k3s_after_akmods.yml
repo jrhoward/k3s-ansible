@@ -1,0 +1,24 @@
+---
+# Shared with playbooks/os-upgrade.yml. On the first boot of a new kernel, akmods.service
+# builds and loads the driver in parallel with K3s. The GPU Operator's validator then finds
+# no host driver, switches to containerized-driver mode, and never recovers.
+- name: Create the K3s drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/{{ addon_nvidia_k3s_service }}.service.d
+    state: directory
+    mode: "0755"
+
+- name: Start K3s after akmods has built and loaded the driver
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/{{ addon_nvidia_k3s_service }}.service.d/addon-nvidia.conf
+    content: |
+      [Unit]
+      After=akmods.service
+    mode: "0644"
+  register: addon_nvidia_k3s_dropin
+
+# Not a handler: os-upgrade.yml includes these tasks, and its reboot comes before handlers run.
+- name: Reload systemd units  # noqa no-handler
+  when: addon_nvidia_k3s_dropin is changed
+  ansible.builtin.systemd_service:
+    daemon_reload: true
