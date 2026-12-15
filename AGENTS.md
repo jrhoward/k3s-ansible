@@ -35,6 +35,7 @@ roles/addon_kata/               # Kata runtime per host (upstream release), plus
 roles/addon_oidc_discovery/     # anonymous read of the SA issuer discovery paths, per server
 roles/addon_audit/              # API audit policy and log file, per server
 roles/addon_firewalld/          # starts firewalld before site.yml, opens non-node client ports
+roles/addon_cpu_boost/          # CPU boost off per host, via tmpfiles.d (node-1 overheats)
 playbooks/addons.yml            # add-ons only, for an existing cluster
 playbooks/cluster.yml           # import_playbook site.yml, then addons.yml
 playbooks/cluster-reset.yml     # import_playbook reset.yml, then add-on host cleanup

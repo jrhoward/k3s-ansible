@@ -34,6 +34,9 @@
       when: addon_longhorn_enabled
     - role: addon_argocd
       when: addon_argocd_enabled
+    - role: addon_cpu_boost
+      when: addon_cpu_boost_enabled
+      tags: [cpu_boost]
 
 # Servers one at a time, since each role restarts the API server.
 - name: Configure the API server
