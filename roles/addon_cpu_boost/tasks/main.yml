@@ -1,0 +1,22 @@
+---
+- name: Check that the CPU frequency driver offers a boost switch
+  ansible.builtin.stat:
+    path: /sys/devices/system/cpu/cpufreq/boost
+  register: addon_cpu_boost_switch
+
+- name: Fail if there is no boost switch
+  ansible.builtin.assert:
+    that: addon_cpu_boost_switch.stat.exists
+    fail_msg: >-
+      /sys/devices/system/cpu/cpufreq/boost is missing, so this CPU's frequency
+      driver can't turn boost off. Remove addon_cpu_boost_enabled for this host.
+
+# systemd-tmpfiles writes it at every boot.
+- name: Turn CPU boost off at boot
+  ansible.builtin.copy:
+    dest: /etc/tmpfiles.d/addon-cpu-boost.conf
+    content: |
+      # Managed by Ansible (addon_cpu_boost). CPU boost off, to keep the host cool.
+      w /sys/devices/system/cpu/cpufreq/boost - - - - 0
+    mode: "0644"
+  notify: Turn CPU boost off now

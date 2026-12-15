@@ -1,0 +1,5 @@
+---
+- name: Turn CPU boost off now
+  ansible.builtin.command:
+    cmd: systemd-tmpfiles --create /etc/tmpfiles.d/addon-cpu-boost.conf
+  changed_when: true
